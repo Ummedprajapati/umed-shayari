@@ -1,0 +1,358 @@
+<!--
+AI Shayari & Quote Generator (Pro) - Single-file HTML/CSS/JS
+Made for: Umed
+Features:
+- Hindi + English shayari generator (multiple moods)
+- Mobile-friendly responsive UI
+- Copy to clipboard + Share (Web Share API) + Download text
+- "Made by Umed" footer
+- Placeholder areas for Adsense and Affiliate links
+- Optional integration point for OpenAI (commented) if you get an API key
+
+How to use:
+1. Save this file as `index.html` on your phone or laptop.
+2. Open in a browser. For local testing on mobile, use a file manager or a small static host (Netlify, Vercel, GitHub Pages).
+3. To enable OpenAI server-side generation, replace the `generateWithLocalBank` call with an API call to your backend that proxies OpenAI (don't expose keys in client JS).
+
+Hosting tip (quick): Create a free GitHub repository, add this file as index.html, enable GitHub Pages (or drag-and-drop to Netlify). I can give step-by-step hosting instructions if you want.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Umed • Shayari Generator</title>
+  <meta name="description" content="AI Shayari Generator — Hindi + English. Made by Umed." />
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#7c3aed;--muted:#94a3b8;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,'Noto Sans',sans-serif;background:linear-gradient(180deg,#071033 0%,#071029 100%);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .container{width:100%;max-width:920px}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:white}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:14px;padding:18px;box-shadow:0 6px 24px rgba(2,6,23,0.6);}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    select,input[type="text"]{padding:10px;border-radius:10px;border:none;background:var(--glass);color:inherit;min-width:140px}
+    button{padding:10px 14px;border-radius:10px;border:none;background:var(--accent);color:white;font-weight:600;cursor:pointer}
+    .row{display:flex;gap:12px}
+    .left{flex:1}
+    .right{width:360px}
+    .output{min-height:180px;padding:14px;border-radius:10px;background:rgba(255,255,255,0.02);margin-top:10px;white-space:pre-wrap}
+    .meta{display:flex;gap:8px;align-items:center;margin-top:10px}
+    .chip{padding:8px 10px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:13px}
+    footer{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .small{font-size:12px;color:var(--muted)}
+    .ads{margin-top:12px;padding:12px;border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,0.01),rgba(255,255,255,0.02));border:1px dashed rgba(255,255,255,0.03);color:var(--muted)}
+    @media(max-width:880px){
+      .row{flex-direction:column}
+      .right{width:100%}
+    }
+    /* fancy share buttons */
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:10px 12px;border-radius:10px;color:inherit;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">U</div>
+      <div>
+        <h1>Umed • AI Shayari Generator</h1>
+        <p class="lead">Hindi + English • Love, Sad, Motivational, Friendship, Birthday • Made to sell & share</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <select id="language" title="Language">
+          <option value="hi">हिंदी (Hindi)</option>
+          <option value="en">English</option>
+        </select>
+
+        <select id="mood" title="Mood">
+          <option value="love">Love / Romantic</option>
+          <option value="sad">Sad / Emotional</option>
+          <option value="motivation">Motivational</option>
+          <option value="friend">Friendship</option>
+          <option value="birthday">Birthday</option>
+          <option value="festival">Festival / Shayari</option>
+        </select>
+
+        <input id="customPrompt" type="text" placeholder="(Optional) Add a keyword or name e.g. Mohika" />
+
+        <button id="generateBtn">Generate Shayari</button>
+
+        <div style="flex:1"></div>
+
+        <button id="downloadBtn" class="btn-ghost">Download Text</button>
+      </div>
+
+      <div class="row">
+        <div class="left">
+          <div id="output" class="output">Click "Generate Shayari" to create. You can use this text for Instagram captions, reels, or custom orders.</div>
+
+          <div class="meta">
+            <div class="chip" id="lineCount">Lines: 0</div>
+            <div class="chip" id="moodTag">Mood: —</div>
+            <div class="chip" id="langTag">Lang: —</div>
+          </div>
+
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <button id="copyBtn">Copy</button>
+            <button id="shareBtn" class="btn-ghost">Share</button>
+            <button id="editBtn" class="btn-ghost">Edit</button>
+          </div>
+
+          <div class="ads" id="adsPlaceholder">
+            Ads / Affiliate space — Place your AdSense code or affiliate banners here after hosting.
+          </div>
+
+        </div>
+
+        <div class="right">
+          <div style="font-weight:700;margin-bottom:8px">Quick Presets</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-ghost preset" data-preset="tumhaare">For your crush</button>
+            <button class="btn-ghost preset" data-preset="yaari">Best friend</button>
+            <button class="btn-ghost preset" data-preset="birthday">Birthday wish</button>
+            <button class="btn-ghost preset" data-preset="sorry">Sorry message</button>
+            <button class="btn-ghost preset" data-preset="miss">I miss you</button>
+            <button class="btn-ghost preset" data-preset="rise">Morning motivation</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <div style="font-weight:700;margin-bottom:6px">How to earn (ideas)</div>
+            <ol style="color:var(--muted);font-size:13px;padding-left:18px">
+              <li>Instagram Reels with shayari overlays (use trending audio)</li>
+              <li>Sell custom shayari to friends & local shops ₹50–₹200</li>
+              <li>Offer shayari posters/flyers using Canva</li>
+              <li>Use affiliate links in your blog/website</li>
+            </ol>
+          </div>
+
+        </div>
+      </div>
+
+      <footer>
+        <div class="small">Made by Umed — <span id="year"></span></div>
+        <div class="small">Want hosting steps? I can give step-by-step after you test.</div>
+      </footer>
+    </div>
+
+  </div>
+
+  <script>
+    // ===== Year =====
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // ===== Local Banks (simple pseudo-AI) =====
+    // These are modular and you can expand lines to make it better
+    const BANK = {
+      hi: {
+        love: [
+          "तेरी मुस्कान मेरी सबसे खूबसूरत आदत है, तुझसे दिल की हर बात है",
+          "तू मिले तो लगे चलते हैं सारे बहाने, तेरे बिना सूनी सी मेरी रातें",
+          "हर लम्हा तेरे ख्यालों में खो जाता है, तेरी एक नज़र मेरी दुनिया बना देती है"
+        ],
+        sad: [
+          "खो गया वो रिश्ता जो कभी था खास, अब सिर्फ़ ख़ामोशी की है आवाज़",
+          "दिल के टुकड़े सहे हैं अब तक मैं, पर अश्कों की धार अब भी रोक नहीं पाता",
+          "यादों की बारिश में भीग जाता हूँ मैं, तेरी होठों की हँसी अब कहीं खो गई"
+        ],
+        motivation: [
+          "उठो, जाएँगे मंज़िलें भी तेरे पीछे, हौसला रखो तो बदल जाएगी तक़दीर",
+          "हार सिर्फ़ तब होती है जब कोशिश छोड़ दी जाए, मेहनत कर और नाम करवा",
+          "हर सुबह नई कोशिश है, आज से बेहतर बनने की यही राह है"
+        ],
+        friend: [
+          "दोस्ती वो किताब है, जिसे हर पल पढ़ना अच्छा लगता है",
+          "सच्चा दोस्त वो है जो बिना कहे साथ दे, और बिना शर्त समझ जाए",
+          "यारियों का आलम कुछ ऐसा है, हर दुख में मिलती है हँसी की शान"
+        ],
+        birthday: [
+          "जन्मदिन की लाखों बधाइयां, खुशियों से भरे हों तेरे सारे रास्ते",
+          "खुशियों की चाबी तुझे मिले हर सुबह, दुआ है हमारी बस यही सुबह",
+          "तेरी हर ख्वाहिश पूरी हो, यही दुआ है आज हमारे दिल से"
+        ],
+        festival: [
+          "रंगों की बारिश हो, खुशियों की धड़कनें हों, त्योहार की ढेरों शुभकामनाएँ",
+          "दीपों की रोशनी से जगमगाए हर घर, प्यार भरा त्योहार मुबारक हो",
+          "त्योहार की खुशियाँ लाएं हर दिन, आपके जीवन में बहारें ही बहारें हों"
+        ]
+      },
+      en: {
+        love: [
+          "Your smile is my favorite habit, every beat of my heart speaks your name.",
+          "With you, even silence becomes a melody; without you, nights are incomplete.",
+          "A single glance from you turns my world into a story worth living."
+        ],
+        sad: [
+          "The echoes of what we had linger in empty rooms; I keep searching for you.",
+          "We carry the pieces of broken promises, still hoping for a dawn that heals.",
+          "Tears tell a story words often hide; sorrow walks with me in the quiet night."
+        ],
+        motivation: [
+          "Rise and grind — every small step today builds your future tomorrow.",
+          "Failure is a chapter, not the end; write your comeback with courage.",
+          "Keep your dreams loud and your excuses silent; success will follow."
+        ],
+        friend: [
+          "Friends are the family we choose — laughter, support, and endless memories.",
+          "A true friend stays when everyone else leaves and lifts you higher.",
+          "In the book of life, friendship writes the best chapters."
+        ],
+        birthday: [
+          "Wishing you a day filled with love, cake, and countless happy memories.",
+          "May this year bring new adventures and endless reasons to smile.",
+          "Happy birthday — celebrate the amazing person you are!"
+        ],
+        festival: [
+          "May the festival bring light to your life and joy to your heart.",
+          "Celebrate togetherness, spread kindness, and cherish the moments.",
+          "Festive wishes — may your days be bright and your nights merry."
+        ]
+      }
+    };
+
+    // Utility to pick random elements and combine with optional keyword/name
+    function generateWithLocalBank(lang, mood, keyword){
+      const lines = BANK[lang][mood] || ["—"];
+      // Choose 2 or 3 lines randomly and stitch
+      const count = Math.random() < 0.6 ? 2 : 3;
+      let chosen = [];
+      const copy = [...lines];
+      for(let i=0;i<count;i++){
+        if(copy.length===0) break;
+        const idx = Math.floor(Math.random()*copy.length);
+        chosen.push(copy.splice(idx,1)[0]);
+      }
+      // If keyword present, try to inject it
+      if(keyword && keyword.trim().length>0){
+        const name = keyword.trim();
+        // Prepend or append small personalized line
+        const personal = (lang==='hi') ? `${name}, तेरे लिए ये अल्फाज़...` : `${name}, this one's for you...`;
+        if(Math.random()>0.5) chosen.unshift(personal); else chosen.push(personal);
+      }
+      return chosen.join("\n\n");
+    }
+
+    // ===== DOM =====
+    const language = document.getElementById('language');
+    const mood = document.getElementById('mood');
+    const customPrompt = document.getElementById('customPrompt');
+    const generateBtn = document.getElementById('generateBtn');
+    const output = document.getElementById('output');
+    const lineCount = document.getElementById('lineCount');
+    const moodTag = document.getElementById('moodTag');
+    const langTag = document.getElementById('langTag');
+    const copyBtn = document.getElementById('copyBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const editBtn = document.getElementById('editBtn');
+
+    function refreshTags(){
+      langTag.textContent = 'Lang: ' + (language.value==='hi' ? 'Hindi' : 'English');
+      moodTag.textContent = 'Mood: ' + mood.value;
+    }
+    refreshTags();
+    language.addEventListener('change',refreshTags);
+    mood.addEventListener('change',refreshTags);
+
+    async function generate(){
+      generateBtn.disabled = true; generateBtn.textContent = 'Generating...';
+      try{
+        const lang = language.value;
+        const m = mood.value;
+        const key = customPrompt.value;
+
+        // For Pro you could replace this with a server-side OpenAI call.
+        // Example (server-side): POST /api/generate {lang,mood,keyword} -> returns text
+        // Never put API keys in client JS.
+
+        const text = generateWithLocalBank(lang,m,key);
+        output.textContent = text;
+        const lines = text.split('\n').filter(l=>l.trim().length>0).length;
+        lineCount.textContent = 'Lines: ' + lines;
+      }catch(e){
+        output.textContent = 'Error creating shayari — try again.';
+      }finally{
+        generateBtn.disabled = false; generateBtn.textContent = 'Generate Shayari';
+      }
+    }
+
+    generateBtn.addEventListener('click',generate);
+
+    // Quick presets
+    document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',e=>{
+      customPrompt.value = e.target.dataset.preset;
+      generate();
+    }));
+
+    // Copy
+    copyBtn.addEventListener('click',async()=>{
+      try{
+        await navigator.clipboard.writeText(output.textContent);
+        copyBtn.textContent = 'Copied ✓';
+        setTimeout(()=>copyBtn.textContent = 'Copy',1200);
+      }catch(e){
+        copyBtn.textContent = 'Copy failed';
+        setTimeout(()=>copyBtn.textContent = 'Copy',1200);
+      }
+    });
+
+    // Share
+    shareBtn.addEventListener('click',async()=>{
+      const text = output.textContent;
+      if(navigator.share){
+        try{
+          await navigator.share({title:'Shayari by Umed',text});
+        }catch(e){ /* user cancelled */ }
+      }else{
+        // fallback: copy
+        try{ await navigator.clipboard.writeText(text); alert('Copied text to clipboard. Paste in any app to share.'); }catch(e){ alert('Share not supported.'); }
+      }
+    });
+
+    // Download
+    downloadBtn.addEventListener('click',()=>{
+      const blob = new Blob([output.textContent],{type:'text/plain;charset=utf-8'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'shayari.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+
+    // Edit button toggles contenteditable
+    editBtn.addEventListener('click',()=>{
+      if(output.isContentEditable){
+        output.contentEditable = 'false'; output.style.outline = 'none'; editBtn.textContent = 'Edit';
+      }else{
+        output.contentEditable = 'true'; output.style.outline = '1px dashed rgba(255,255,255,0.06)'; editBtn.textContent = 'Save';
+      }
+    });
+
+    // Small UX: generate a sample on first load
+    window.addEventListener('load',()=>{
+      // Only auto-generate if output is empty
+      if(output.textContent.trim().length<8) generate();
+    });
+
+    // ===== Optional: Example server-side OpenAI usage (commented) =====
+    /*
+    // Server endpoint (Node/Express) example:
+    // POST /api/generate -> {lang,mood,keyword}
+    // In server code use OpenAI API with secure key and return text
+
+    async function generateWithServer(lang,mood,keyword){
+      const res = await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang,mood,keyword})});
+      const data = await res.json();
+      return data.text; // the generated shayari
+    }
+    */
+
+  </script>
+</body>
+</html>
